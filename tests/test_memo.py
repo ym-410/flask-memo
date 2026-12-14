@@ -1,7 +1,8 @@
 from app import db, MemoItem
+import pytest
 
 
-# F-01
+# F-01 メモ登録
 def test_new_memo(client):
     response = client.get("/memo/new")
 
@@ -22,7 +23,7 @@ def test_new_memo_post(client, app):
     assert response.status_code == 302
     assert response.location == "/"
 
-# F-02
+# F-02 メモ一覧表示
 def test_index(client, app):
     # Arrange
     with app.app_context():
@@ -47,7 +48,7 @@ def test_index_empty(client):
 
     assert response.status_code == 200
 
-# F-03
+# F-03 メモ更新・参照
 def test_memo_get(client, app):
     # Arrange
     with app.app_context():
@@ -91,7 +92,7 @@ def test_memo_update(client, app):
         assert item.title == "メモC"
         assert item.body == "本文D"
 
-# F-04
+# F-04 メモ削除
 def test_memo_delete(client, app):
 
     # Arrange
@@ -120,6 +121,56 @@ def test_memo_delete(client, app):
 
     assert response.status_code == 302
     assert response.location == "/"
+
+# V-01/E-06 パラメータ欠落
+def test_new_memo_missing_title(client, app):
+    
+    # Act
+    response = client.post("/memo/new", data={
+        "body": "本文A"
+    })
+
+    # Assert 
+    assert response.status_code == 400
+    
+    with app.app_context():
+        assert MemoItem.query.count() == 0
+
+# V-02/V-03/E-01 空文字・空白
+@pytest.mark.parametrize("value", ["", " ", "   ", "\t", "\n"])
+def test_new_memo_invalid_title(client, app, value):
+    response = client.post("/memo/new", data={
+        "title": value,
+        "body": "本文A"
+    })
+
+    assert response.status_code == 400
+    with app.app_context():
+        assert MemoItem.query.count() == 0
+
+# V-04/E-02 タイトル文字数制限
+@pytest.mark.parametrize("length, status, count", [
+    (1, 302, 1),
+    (49, 302, 1),
+    (50, 302, 1),
+    (51, 400, 0)
+])
+def test_new_memo_title_length(client, app, length, status, count):
+    # Arrange
+    title = "あ" * length
+    
+    # Act
+    response = client.post("/memo/new", data={
+        "title": title,
+        "body": "本文A"
+    })
+
+    # Assert 
+    assert response.status_code == status
+    with app.app_context():
+        assert MemoItem.query.count() == count
+
+
 
 
 # E-11

@@ -48,6 +48,13 @@ def create_app(test_config=None):
                     error="タイトルは空にできません"
                 ), 400
 
+            elif 50 < len(it.title):
+                return render_template(
+                        "memo.html",
+                        it=it,
+                        error="タイトルは1~50文字に制限されています"
+                        ), 400
+
             db.session.add(it)
             db.session.commit()
             return redirect(url_for("index"))
