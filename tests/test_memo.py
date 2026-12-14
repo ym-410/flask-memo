@@ -1,10 +1,5 @@
-from app import MemoItem
+from app import db, MemoItem
 
-
-def test_index(client):
-    response = client.get("/")
-
-    assert response.status_code == 200
 
 # F-01
 def test_new_memo(client):
@@ -21,15 +16,119 @@ def test_new_memo_post(client, app):
     with app.app_context():
         items = MemoItem.query.all()
 
+        assert len(items) == 1
+        assert items[0].title == "テストメモ"
+        assert items[0].body == "テスト本文"
     assert response.status_code == 302
-    assert "テストメモ" in response.get_data(as_text=True)
+    assert response.location == "/"
+
+# F-02
+def test_index(client, app):
+    # Arrange
+    with app.app_context():
+        db.session.add_all([
+            MemoItem(title="メモA", body="本文A"),
+            MemoItem(title="メモB", body="本文B")
+        ])
+        db.session.commit()
 
 
+    # Act
+    response = client.get("/")
+
+    # Assert
+    assert response.status_code == 200
+    assert "メモA" in response.get_data(as_text=True)
+    assert "メモB" in response.get_data(as_text=True)
+
+def test_index_empty(client):
+    
+    response = client.get("/")
+
+    assert response.status_code == 200
+
+# F-03
+def test_memo_get(client, app):
+    # Arrange
+    with app.app_context():
+        item = MemoItem(title="メモA", body="本文A")
+        db.session.add(item)
+        db.session.commit()
+        memo_id = item.id
+    
+    # Act
+    response = client.get(f"/memo/{memo_id}")
+
+    # Assert
+    assert response.status_code == 200
+    assert "メモA" in response.get_data(as_text=True)
+    assert "本文A" in response.get_data(as_text=True)
+
+def test_memo_update(client, app):
+    # Arrange
+    with app.app_context():
+        item = MemoItem(title="メモA", body="本文B")
+        db.session.add(item)
+        db.session.commit()
+        memo_id = item.id
+    
+    # Act
+    response = client.post(f"/memo/{memo_id}", data = {
+        "title": "メモC",
+        "body": "本文D"
+    })
+
+    # Assert
+    assert response.status_code == 302
+    assert response.location == "/"
+
+    with app.app_context():
+        assert MemoItem.query.count() == 1
+
+        item = db.session.get(MemoItem, memo_id)
+
+        assert item is not None
+        assert item.title == "メモC"
+        assert item.body == "本文D"
+
+# F-04
+def test_memo_delete(client, app):
+
+    # Arrange
+    with app.app_context():
+        item1 = MemoItem(title="メモA", body="本文A")
+        item2 = MemoItem(title="メモB", body="本文B")
+        db.session.add_all([item1, item2])
+        db.session.commit()
+
+        memo_id1 = item1.id
+        memo_id2 = item2.id
+
+    # Act
+    response = client.post(f"/memo/{memo_id1}/delete")
+
+    # Assert 
+    with app.app_context():
+        assert MemoItem.query.count() == 1
+
+        item1 = db.session.get(MemoItem, memo_id1)
+        item2 = db.session.get(MemoItem, memo_id2)
+
+        assert item1 is None
+        assert item2 is not None
+
+
+    assert response.status_code == 302
+    assert response.location == "/"
+
+
+# E-11
 def test_unknown_url(client):
     response = client.get("/unknown")
 
     assert response.status_code == 404
 
+# E-08
 def test_not_allowed_method(client):
     response = client.post("/")
 
